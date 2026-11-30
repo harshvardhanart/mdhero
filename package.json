@@ -1,0 +1,61 @@
+{
+  "name": "mdhero",
+  "version": "0.2.10",
+  "description": "",
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+    "test": "svelte-kit sync && vitest run",
+    "tauri": "tauri",
+    "quicklook": "node scripts/build-quicklook.mjs",
+    "quicklook:appex": "./quicklook/build-appex.sh"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@lucide/svelte": "^1.33.0",
+    "@tauri-apps/api": "^2.11.1",
+    "@tauri-apps/plugin-cli": "^2.4.1",
+    "@tauri-apps/plugin-dialog": "^2.7.2",
+    "@tauri-apps/plugin-opener": "^2.5.4",
+    "@tauri-apps/plugin-process": "~2.3.1",
+    "@tauri-apps/plugin-updater": "~2.10.1",
+    "dompurify": "~3.3.3",
+    "highlight.js": "^11.12.0",
+    "katex": "^0.16.47",
+    "mark.js": "^8.11.1",
+    "markdown-it": "^14.3.0",
+    "markdown-it-anchor": "^9.2.1",
+    "markdown-it-task-lists": "^2.1.1",
+    "markdown-it-texmath": "^1.0.0",
+    "mermaid": "^11.17.0"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-static": "^3.0.10",
+    "@sveltejs/kit": "^2.70.3",
+    "@sveltejs/vite-plugin-svelte": "^5.1.1",
+    "@tailwindcss/typography": "^0.5.20",
+    "@tailwindcss/vite": "^4.3.3",
+    "@tauri-apps/cli": "^2.11.4",
+    "@types/dompurify": "^3.2.0",
+    "@types/mark.js": "^8.11.12",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^22.20.1",
+    "autoprefixer": "^10.5.4",
+    "postcss": "^8.5.26",
+    "svelte": "^5.56.10",
+    "svelte-check": "^4.7.6",
+    "tailwindcss": "^4.3.3",
+    "typescript": "~5.6.3",
+    "vite": "^6.4.3",
+    "vitest": "^3.2.7"
+  },
+  "pnpm": {
+    "overrides": {
+      "dompurify": "~3.3.3"
+    }
+  }
+}
