@@ -31,26 +31,15 @@
 </tr>
 </table>
 
-<table>
-<tr>
-<td><img src=".github/assets/hero-light.png" alt="MDHero Light Mode"></td>
-<td><img src=".github/assets/hero-dark.png" alt="MDHero Dark Mode"></td>
-</tr>
-<tr>
-<td align="center"><em>Light mode</em></td>
-<td align="center"><em>Dark mode</em></td>
-</tr>
-</table>
-
 Open local `.md` files, paste AI-generated markdown, or fetch from any public URL — and read or edit it the way it was meant to be.
 
 ---
 
-## Why MDHero
+## Why Smarth MD Pro
 
 Markdown is where developers, writers, and AI live today — READMEs, Claude Code plans, LLM chat exports, notes, documentation. But opening a `.md` file in a code editor gives you ugly monospace text. Opening a web-based viewer means uploading your files. GitHub renders it beautifully but only if the file is in a repo.
 
-**MDHero is a native app for everything in between.** Your files stay local. Rendering is instant. Edit in place when you need to. Works offline. Looks like it belongs on your machine.
+**Smarth MD Pro is a native app for everything in between.** Your files stay local. Rendering is instant. Edit directly in place when you need to. Works offline. Looks like it belongs on your machine.
 
 ---
 
@@ -90,7 +79,7 @@ Markdown is where developers, writers, and AI live today — READMEs, Claude Cod
 - **Recent files** — pick up where you left off, with reading progress per file
 
 ### Live
-- **File watching** — edit in VS Code, see updates instantly in MDHero
+- **File watching** — edit in VS Code, see updates instantly in Smarth MD Pro
 - **Auto-reload** — survives atomic saves (VS Code, vim, etc.)
 
 ### Sharing
@@ -193,7 +182,7 @@ Port 1420 is used for dev. Kill stale processes with `lsof -ti:1420 | xargs kill
 
 ## Privacy
 
-MDHero runs entirely on your machine.
+Smarth MD Pro runs entirely on your machine.
 
 - **No telemetry.** No analytics. No tracking.
 - **No account required.** Use it anonymously.
