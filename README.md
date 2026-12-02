@@ -14,6 +14,25 @@
 
 <table>
 <tr>
+<td><img src=".github/assets/hero-light.png" alt="Smarth MD Pro Light Mode"></td>
+<td><img src=".github/assets/hero-dark.png" alt="Smarth MD Pro Dark Mode"></td>
+</tr>
+<tr>
+<td align="center"><em>Light mode</em></td>
+<td align="center"><em>Dark mode</em></td>
+</tr>
+<tr>
+<td><img src=".github/assets/syntax-highlighting.png" alt="Syntax Highlighting"></td>
+<td><img src=".github/assets/mermaid-flowchart.png" alt="Mermaid Diagrams"></td>
+</tr>
+<tr>
+<td align="center"><em>Syntax highlighting</em></td>
+<td align="center"><em>Mermaid diagrams &amp; KaTeX math</em></td>
+</tr>
+</table>
+
+<table>
+<tr>
 <td><img src=".github/assets/hero-light.png" alt="MDHero Light Mode"></td>
 <td><img src=".github/assets/hero-dark.png" alt="MDHero Dark Mode"></td>
 </tr>
