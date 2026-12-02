@@ -494,7 +494,7 @@
   }
 
   .url-input-sm:focus {
-    border-color: #0891B2;
+    border-color: #4F46E5;
   }
 
   .url-input-sm::placeholder {
@@ -506,7 +506,7 @@
     padding: 8px 14px;
     font-size: 12px;
     font-weight: 500;
-    background: #0891B2;
+    background: #4F46E5;
     color: white;
     border: none;
     border-radius: 7px;
@@ -516,7 +516,7 @@
   }
 
   .url-fetch-btn:hover {
-    background: #0E7490;
+    background: #4338CA;
   }
 
   .url-fetch-btn:disabled {
@@ -565,13 +565,13 @@
   }
 
   .dialog-tab.active {
-    color: #0891B2;
-    border-bottom-color: #0891B2;
+    color: #4F46E5;
+    border-bottom-color: #4F46E5;
   }
 
   :global(html.dark) .dialog-tab.active {
-    color: #22D3EE;
-    border-bottom-color: #22D3EE;
+    color: #818CF8;
+    border-bottom-color: #818CF8;
   }
 
   .tab-count {
@@ -623,13 +623,13 @@
     height: 28px;
     border-radius: 6px;
     background: #E5F5F8;
-    color: #0891B2;
+    color: #4F46E5;
     flex-shrink: 0;
   }
 
   :global(html.dark) .file-icon {
-    background: #0A1E2E;
-    color: #22D3EE;
+    background: #1E1B4B;
+    color: #818CF8;
   }
 
   .plan-icon {
@@ -790,7 +790,7 @@
     margin-top: 8px;
     padding: 6px 14px;
     font-size: 12px;
-    color: #0891B2;
+    color: #4F46E5;
     background: none;
     border: 1px dashed #d1d1d6;
     border-radius: 6px;
@@ -800,17 +800,17 @@
 
   .add-folder-btn:hover {
     background: #f2f2f7;
-    border-color: #0891B2;
+    border-color: #4F46E5;
   }
 
   :global(html.dark) .add-folder-btn {
-    color: #22D3EE;
+    color: #818CF8;
     border-color: #3a3a3c;
   }
 
   :global(html.dark) .add-folder-btn:hover {
     background: #2c2c2e;
-    border-color: #22D3EE;
+    border-color: #818CF8;
   }
 
   .add-folder-inline {
@@ -829,12 +829,12 @@
   }
 
   .add-folder-inline:hover {
-    color: #0891B2;
+    color: #4F46E5;
     background: #f2f2f7;
   }
 
   :global(html.dark) .add-folder-inline:hover {
-    color: #22D3EE;
+    color: #818CF8;
     background: #1c1c1e;
   }
 

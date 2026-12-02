@@ -93,9 +93,9 @@
 <div class="empty-root" style="zoom: {scale};">
   <!-- Hero bar -->
   <div class="hero-bar">
-    <img src={brandLogo} alt="MDHero" width="48" height="48" class="hero-logo" />
+    <img src={brandLogo} alt="Smarth MD Pro" width="48" height="48" class="hero-logo" />
     <div class="hero-text">
-      <h1 class="hero-title">MDHero</h1>
+      <h1 class="hero-title">Smarth MD Pro</h1>
       <p class="hero-desc">{$t('empty.description')}</p>
     </div>
   </div>
@@ -323,15 +323,15 @@
 
   .qa-primary,
   :global(html.dark) .qa-primary {
-    background: #0891B2;
-    border-color: #0891B2;
+    background: #4F46E5;
+    border-color: #4F46E5;
     color: white;
   }
 
   .qa-primary:hover,
   :global(html.dark) .qa-primary:hover {
-    background: #0E7490;
-    border-color: #0E7490;
+    background: #4338CA;
+    border-color: #4338CA;
     color: white;
   }
 
@@ -497,10 +497,10 @@
     height: 28px;
     border-radius: 6px;
     background: #E5F5F8;
-    color: #0891B2;
+    color: #4F46E5;
     flex-shrink: 0;
   }
-  :global(html.dark) .item-icon { background: #0A1E2E; color: #22D3EE; }
+  :global(html.dark) .item-icon { background: #1E1B4B; color: #818CF8; }
 
   .item-icon.plan { background: #e3f8e8; color: #34a853; }
   :global(html.dark) .item-icon.plan { background: #1a3a1f; color: #4ade80; }
@@ -566,14 +566,14 @@
 
   .footer-link {
     font-size: 11px;
-    color: #0891B2;
+    color: #4F46E5;
     background: none;
     border: none;
     padding: 0;
     cursor: pointer;
     text-decoration: underline;
   }
-  :global(html.dark) .footer-link { color: #22D3EE; }
+  :global(html.dark) .footer-link { color: #818CF8; }
   .footer-link:hover { text-decoration: none; }
 
   .footer-hint kbd {

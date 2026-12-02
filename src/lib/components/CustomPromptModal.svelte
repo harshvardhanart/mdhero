@@ -319,7 +319,7 @@
 
   .prompt-input:focus {
     outline: none;
-    border-color: #0891b2;
+    border-color: #4F46E5;
   }
 
   .provider-select {
@@ -401,12 +401,12 @@
   }
 
   .btn-primary {
-    background: #0891b2;
+    background: #4F46E5;
     color: white;
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: #0e7490;
+    background: #4338CA;
   }
 
   .btn-primary:disabled {

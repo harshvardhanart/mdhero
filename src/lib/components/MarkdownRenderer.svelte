@@ -69,9 +69,9 @@
       flowchart: { htmlLabels: false },
       class: { htmlLabels: false },
       themeVariables: isDark ? {
-        primaryColor: "#0A1E2E",
+        primaryColor: "#1E1B4B",
         primaryTextColor: "#e5e5e7",
-        primaryBorderColor: "#0891B2",
+        primaryBorderColor: "#4F46E5",
         lineColor: "#8e8e93",
         secondaryColor: "#1c1c1e",
         tertiaryColor: "#2c2c2e",
@@ -461,7 +461,7 @@
     padding: 0.15em 0.4em;
     border-radius: 5px;
     font-size: 0.85em;
-    color: #0E7490;
+    color: #4338CA;
   }
 
   :global(html.dark) article :global(:not(pre) > code) {
@@ -511,7 +511,7 @@
 
   /* Blockquotes */
   article :global(blockquote) {
-    border-left: 3px solid #0891B2;
+    border-left: 3px solid #4F46E5;
     padding-left: 1em;
     margin-left: 0;
     color: #636366;
@@ -548,12 +548,12 @@
 
   article :global(.task-list-item input[type="checkbox"]) {
     margin-right: 0.5em;
-    accent-color: #0891B2;
+    accent-color: #4F46E5;
   }
 
   /* Links */
   article :global(a) {
-    color: #0891B2;
+    color: #4F46E5;
     text-decoration: none;
   }
 
@@ -562,7 +562,7 @@
   }
 
   :global(html.dark) article :global(a) {
-    color: #22D3EE;
+    color: #818CF8;
   }
 
   /* Code copy button */

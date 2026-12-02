@@ -91,7 +91,7 @@
   }
 
   .update-content svg {
-    color: #0891B2;
+    color: #4F46E5;
     flex-shrink: 0;
   }
 
@@ -116,12 +116,12 @@
   }
 
   .update-btn.download {
-    background: #0891B2;
+    background: #4F46E5;
     color: white;
   }
 
   .update-btn.download:hover {
-    background: #0E7490;
+    background: #4338CA;
   }
 
   .update-btn.dismiss {

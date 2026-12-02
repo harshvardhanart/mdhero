@@ -36,13 +36,13 @@ pub fn create_menu_with_labels<R: Runtime>(
     // macOS app menu (app name menu with Quit, Hide, etc.)
     let app_menu = Submenu::with_items(
         app,
-        "MDHero",
+        "Smarth MD Pro",
         true,
         &[
             &MenuItem::with_id(
                 app,
                 "about",
-                tr(labels, "menu.about", "About MDHero"),
+                tr(labels, "menu.about", "About Smarth MD Pro"),
                 true,
                 None::<&str>,
             )?,
@@ -64,7 +64,7 @@ pub fn create_menu_with_labels<R: Runtime>(
             &MenuItem::with_id(
                 app,
                 "quit",
-                tr(labels, "menu.quit", "Quit MDHero"),
+                tr(labels, "menu.quit", "Quit Smarth MD Pro"),
                 true,
                 Some("CmdOrCtrl+Q"),
             )?,
@@ -76,6 +76,13 @@ pub fn create_menu_with_labels<R: Runtime>(
         tr(labels, "menu.file", "File"),
         true,
         &[
+            &MenuItem::with_id(
+                app,
+                "new_tab",
+                tr(labels, "menu.newTab", "New Tab"),
+                true,
+                Some("CmdOrCtrl+T"),
+            )?,
             &MenuItem::with_id(
                 app,
                 "open",

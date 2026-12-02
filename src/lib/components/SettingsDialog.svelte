@@ -378,7 +378,7 @@
   }
 
   .setting-select:focus {
-    border-color: #0891B2;
+    border-color: #4F46E5;
   }
 
   :global(html.dark) .setting-switch {
@@ -400,7 +400,7 @@
 
   .setting-switch:checked,
   :global(html.dark) .setting-switch:checked {
-    background: #0891B2;
+    background: #4F46E5;
   }
 
   .setting-switch:checked::before {

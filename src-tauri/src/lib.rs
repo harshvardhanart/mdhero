@@ -161,6 +161,9 @@ pub fn run() {
                 if let Some(window) = app_handle.get_webview_window("main") {
                     let id = event.id().as_ref();
                     match id {
+                        "new_tab" => {
+                            let _ = window.eval("window.__mdhero_new_tab?.()");
+                        }
                         "open" => {
                             let _ = window.eval("window.__mdhero_open_file?.()");
                         }

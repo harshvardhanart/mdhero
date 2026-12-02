@@ -567,6 +567,14 @@
     }
   }
 
+  let newTabInFlight = false;
+  function openNewTab() {
+    if (newTabInFlight) return;
+    newTabInFlight = true;
+    newDocument();
+    setTimeout(() => { newTabInFlight = false; }, 200);
+  }
+
   let closeInFlight = false;
   async function closeActiveTab() {
     if (closeInFlight) return;
@@ -612,6 +620,7 @@
         openFile(path);
       }
     };
+    (window as any).__mdhero_new_tab = openNewTab;
     (window as any).__mdhero_paste = () => {
       pasteDefaultMode = "paste";
       pasteVisible = true;
@@ -986,7 +995,7 @@
     // Cmd+T new document (blank tab, opens in the editor — #63)
     if ((e.metaKey || e.ctrlKey) && e.key === "t") {
       e.preventDefault();
-      newDocument();
+      openNewTab();
       return;
     }
 
@@ -1154,7 +1163,7 @@
       });
       tocVisible.set(false);
       tocEntries.set([]);
-      getCurrentWindow().setTitle("MDHero").catch(() => {});
+      getCurrentWindow().setTitle("Smarth MD Pro").catch(() => {});
       return;
     }
 
@@ -1176,7 +1185,7 @@
     // mid-edit (#44). Runs once per tab switch, so an explicit exit (Esc) sticks.
     presenting = isMarpDoc(tab.frontmatter) && get(settings).autoPresentMarp && !tab.isEditing;
 
-    getCurrentWindow().setTitle(`${tab.fileName} — MDHero`).catch(() => {});
+    getCurrentWindow().setTitle(`${tab.fileName} — Smarth MD Pro`).catch(() => {});
 
     const savedScroll = tab.scrollTop;
     tick().then(() => {

@@ -120,8 +120,8 @@
 
 <header class="toolbar">
   <div class="toolbar-left">
-    <img src={brandLogo} alt="MDHero" width="26" height="26" class="toolbar-logo" />
-    <span class="toolbar-wordmark">MDHero</span>
+    <img src={brandLogo} alt="Smarth MD Pro" width="26" height="26" class="toolbar-logo" />
+    <span class="toolbar-wordmark">Smarth MD Pro</span>
     <div class="btn-group">
       <button onclick={onOpen} class="btn btn-primary" title={$t('toolbar.openTitle', { mod: MOD })}>
         {$t('toolbar.open')}
@@ -440,13 +440,13 @@
 
   .btn-primary {
     padding: 5px 14px;
-    background: #0891B2;
+    background: #4F46E5;
     color: white;
     border-radius: 0;
   }
 
   .btn-primary:hover {
-    background: #0E7490;
+    background: #4338CA;
   }
 
   .btn-ghost {
@@ -510,12 +510,12 @@
 
   .btn-icon.active {
     background: #E5F5F8;
-    color: #0891B2;
+    color: #4F46E5;
   }
 
   :global(html.dark) .btn-icon.active {
-    background: #0A1E2E;
-    color: #22D3EE;
+    background: #1E1B4B;
+    color: #818CF8;
   }
 
   .current-heading {
@@ -575,13 +575,13 @@
 
   .mode-seg.active {
     background: #ffffff;
-    color: #0891b2;
+    color: #4F46E5;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   }
 
   :global(html.dark) .mode-seg.active {
     background: #48484a;
-    color: #22d3ee;
+    color: #818CF8;
   }
 
   .mode-seg:disabled {
@@ -651,11 +651,11 @@
   }
 
   .save-btn.dirty {
-    color: #0891B2;
+    color: #4F46E5;
   }
 
   :global(html.dark) .save-btn.dirty {
-    color: #22D3EE;
+    color: #818CF8;
   }
 
   .dirty-dot {
@@ -665,11 +665,11 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #0891B2;
+    background: #4F46E5;
   }
 
   :global(html.dark) .dirty-dot {
-    background: #22D3EE;
+    background: #818CF8;
   }
 
   @media print {

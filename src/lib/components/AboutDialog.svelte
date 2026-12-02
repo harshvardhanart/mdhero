@@ -41,8 +41,8 @@
 
       <div class="dialog-body">
         <div class="about-content">
-          <img src={appIcon} class="app-icon" alt="MDHero" width="48" height="48" />
-          <h3 class="app-name">MDHero</h3>
+          <img src={appIcon} class="app-icon" alt="Smarth MD Pro" width="48" height="48" />
+          <h3 class="app-name">Smarth MD Pro</h3>
           <p class="app-version">{$t('about.version', { version: appVersion })}</p>
           <p class="app-description">{$t('about.description')}</p>
           <a
@@ -186,7 +186,7 @@
 
   .app-link {
     font-size: 12px;
-    color: #0891B2;
+    color: #4F46E5;
     text-decoration: none;
     margin-top: 8px;
     transition: opacity 0.12s;

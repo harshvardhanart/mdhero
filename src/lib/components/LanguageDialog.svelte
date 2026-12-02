@@ -123,7 +123,7 @@
   }
 
   .lang-option.selected {
-    border-color: #0891B2;
+    border-color: #4F46E5;
     background: rgba(8, 145, 178, 0.06);
   }
 

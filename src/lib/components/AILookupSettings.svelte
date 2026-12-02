@@ -686,7 +686,7 @@
   .text-input:focus,
   .textarea-input:focus {
     outline: none;
-    border-color: #0891b2;
+    border-color: #4F46E5;
   }
 
   .form-error {
@@ -722,20 +722,20 @@
   }
 
   .form-btn-primary {
-    background: #0891b2;
-    border-color: #0891b2;
+    background: #4F46E5;
+    border-color: #4F46E5;
     color: white;
   }
 
   :global(html.dark) .form-btn-primary {
-    background: #0891b2;
-    border-color: #0891b2;
+    background: #4F46E5;
+    border-color: #4F46E5;
     color: white;
   }
 
   .form-btn-primary:hover {
-    background: #0e7490;
-    border-color: #0e7490;
+    background: #4338CA;
+    border-color: #4338CA;
   }
 
   /* --- Default-provider row + reset ------------------------------------ */
@@ -798,7 +798,7 @@
 
   .default-select:focus {
     outline: none;
-    border-color: #0891b2;
+    border-color: #4F46E5;
   }
 
   .select-chevron {

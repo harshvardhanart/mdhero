@@ -74,7 +74,7 @@
     background: #ECFEFF;
     border: 1px solid #A5F3FC;
     border-radius: 10px;
-    color: #0E7490;
+    color: #4338CA;
   }
   :global(html.dark) .banner {
     background: rgba(8, 145, 178, 0.12);
@@ -141,12 +141,12 @@
   }
 
   .banner-btn.primary {
-    background: #0891B2;
+    background: #4F46E5;
     color: white;
   }
-  .banner-btn.primary:hover { background: #0E7490; }
-  :global(html.dark) .banner-btn.primary { background: #0891B2; }
-  :global(html.dark) .banner-btn.primary:hover { background: #22D3EE; color: #0C4A6E; }
+  .banner-btn.primary:hover { background: #4338CA; }
+  :global(html.dark) .banner-btn.primary { background: #4F46E5; }
+  :global(html.dark) .banner-btn.primary:hover { background: #818CF8; color: #0C4A6E; }
 
   .banner-btn.link { text-decoration: underline; opacity: 0.85; }
   .banner-btn.link:hover { opacity: 1; }

@@ -45,9 +45,9 @@ function initMermaid(isDark: boolean): void {
     class: { htmlLabels: false },
     themeVariables: isDark
       ? {
-          primaryColor: "#0A1E2E",
+          primaryColor: "#1E1B4B",
           primaryTextColor: "#e5e5e7",
-          primaryBorderColor: "#0891B2",
+          primaryBorderColor: "#4F46E5",
           lineColor: "#8e8e93",
           secondaryColor: "#1c1c1e",
           tertiaryColor: "#2c2c2e",

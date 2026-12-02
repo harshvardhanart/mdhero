@@ -141,8 +141,8 @@
   }
 
   .toc-item.active {
-    color: #0891B2;
-    border-left-color: #0891B2;
+    color: #4F46E5;
+    border-left-color: #4F46E5;
     border-left-width: 3px;
     font-weight: 500;
     background: rgba(8, 145, 178, 0.06);
@@ -150,8 +150,8 @@
   }
 
   :global(html.dark) .toc-item.active {
-    color: #22D3EE;
-    border-left-color: #22D3EE;
+    color: #818CF8;
+    border-left-color: #818CF8;
     background: rgba(34, 211, 238, 0.08);
   }
 

@@ -256,13 +256,13 @@
   .panel-resizer:hover::after,
   .panel-resizer:focus-visible::after,
   .panel-resizer.dragging::after {
-    background: #0891B2;
+    background: #4F46E5;
   }
 
   :global(html.dark) .panel-resizer:hover::after,
   :global(html.dark) .panel-resizer:focus-visible::after,
   :global(html.dark) .panel-resizer.dragging::after {
-    background: #22D3EE;
+    background: #818CF8;
   }
 
   @media print {

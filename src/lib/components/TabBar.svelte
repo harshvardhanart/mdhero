@@ -39,6 +39,16 @@
   // Side tabs whose folder goes under their name, to tell same-named files apart.
   let withFolder = $derived(tabsNeedingFolder($tabs));
 
+  $effect(() => {
+    void $activeTabId;
+    tick().then(() => {
+      document.querySelector(".tabbar-files .tab.active")?.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+      });
+    });
+  });
+
   function toggleTabsPosition() {
     settings.update((s) => ({ ...s, tabsPosition: s.tabsPosition === "side" ? "top" : "side" }));
   }
@@ -237,7 +247,15 @@
     </div>
 
     <!-- File tabs -->
-    <div class="tabbar-files">
+    <div
+      class="tabbar-files"
+      onwheel={(e) => {
+        if (!side && e.deltaY !== 0) {
+          e.currentTarget.scrollLeft += e.deltaY;
+          e.preventDefault();
+        }
+      }}
+    >
       {#each $tabs as tab, idx (tab.id)}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
@@ -343,27 +361,33 @@
     z-index: 15;
     background: #dee1e6;
     padding: 6px 8px 0;
-    overflow-x: auto;
+    overflow: hidden;
   }
 
   :global(html.dark) .tabbar {
     background: #111113;
   }
 
-  .tabbar::-webkit-scrollbar {
-    height: 0;
-  }
-
   .tabbar-inner {
     display: flex;
     align-items: flex-end;
     gap: 2px;
+    width: 100%;
+    min-width: 0;
   }
 
   .tabbar-files {
     display: flex;
     align-items: flex-end;
     gap: 2px;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabbar-files::-webkit-scrollbar {
+    display: none;
   }
 
   .tab {
@@ -378,8 +402,9 @@
     border-radius: 8px 8px 0 0;
     cursor: pointer;
     white-space: nowrap;
+    flex: 0 1 auto;
     max-width: 200px;
-    min-width: 80px;
+    min-width: 72px;
     transition: background 0.12s, color 0.12s;
     position: relative;
     user-select: none;
@@ -402,7 +427,7 @@
     color: #1c1c1e;
     font-weight: 600;
     box-shadow: 0 -1px 3px rgba(0,0,0,0.06);
-    border-bottom: 2px solid #0891B2;
+    border-bottom: 2px solid #4F46E5;
   }
 
   :global(html.dark) .tab.active {
@@ -410,15 +435,15 @@
     color: #e5e5e7;
     font-weight: 600;
     box-shadow: 0 -1px 3px rgba(0,0,0,0.2);
-    border-bottom: 2px solid #22D3EE;
+    border-bottom: 2px solid #818CF8;
   }
 
   .tab.drag-over {
-    border-left: 2px solid #0891B2;
+    border-left: 2px solid #4F46E5;
   }
 
   :global(html.dark) .tab.drag-over {
-    border-left-color: #22D3EE;
+    border-left-color: #818CF8;
   }
 
   /* Home tab */
@@ -446,13 +471,13 @@
   }
 
   .tab-dirty {
-    color: #0891B2;
+    color: #4F46E5;
     font-weight: 700;
     margin-right: 4px;
   }
 
   :global(html.dark) .tab-dirty {
-    color: #22D3EE;
+    color: #818CF8;
   }
 
   .tab-close {
@@ -502,12 +527,12 @@
 
   .new-tab-btn:hover {
     background: rgba(255, 255, 255, 0.5);
-    color: #0891B2;
+    color: #4F46E5;
   }
 
   :global(html.dark) .new-tab-btn:hover {
     background: rgba(255, 255, 255, 0.08);
-    color: #22D3EE;
+    color: #818CF8;
   }
 
   /* Moves the tabs between the top row and the side panel. At the far end of
@@ -531,12 +556,12 @@
 
   .layout-btn:hover {
     background: rgba(255, 255, 255, 0.5);
-    color: #0891B2;
+    color: #4F46E5;
   }
 
   :global(html.dark) .layout-btn:hover {
     background: rgba(255, 255, 255, 0.08);
-    color: #22D3EE;
+    color: #818CF8;
   }
 
   /* Side tabs: a fixed panel under the toolbar, as wide as `--tabs-w`. */
@@ -560,6 +585,8 @@
   .tabbar.side .tabbar-files {
     flex-direction: column;
     align-items: stretch;
+    overflow-x: visible;
+    flex: 0 0 auto;
   }
 
   .tabbar.side .layout-btn {
@@ -569,6 +596,7 @@
   }
 
   .tabbar.side .tab {
+    flex: 0 0 auto;
     max-width: none;
     min-width: 0;
     padding: 6px 6px 6px 10px;
@@ -583,20 +611,20 @@
   /* The accent moves from under the tab to its leading edge. */
   .tabbar.side .tab.active {
     border-bottom: none;
-    box-shadow: inset 3px 0 0 #0891B2, 0 1px 3px rgba(0,0,0,0.06);
+    box-shadow: inset 3px 0 0 #4F46E5, 0 1px 3px rgba(0,0,0,0.06);
   }
 
   :global(html.dark) .tabbar.side .tab.active {
-    box-shadow: inset 3px 0 0 #22D3EE, 0 1px 3px rgba(0,0,0,0.2);
+    box-shadow: inset 3px 0 0 #818CF8, 0 1px 3px rgba(0,0,0,0.2);
   }
 
   .tabbar.side .tab.drag-over {
     border-left: none;
-    border-top: 2px solid #0891B2;
+    border-top: 2px solid #4F46E5;
   }
 
   :global(html.dark) .tabbar.side .tab.drag-over {
-    border-top-color: #22D3EE;
+    border-top-color: #818CF8;
   }
 
   .tab-text {
