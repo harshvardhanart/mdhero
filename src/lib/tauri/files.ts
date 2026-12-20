@@ -96,7 +96,6 @@ export function newDocument(): void {
     result.frontmatter,
     result.wordCount
   );
-  tabStore.setEditing(tabId, true);
 }
 
 /**

@@ -29,7 +29,10 @@ pub fn quit_app(app: tauri::AppHandle) {
 /// turn `read_markdown_file` / `write_markdown_file` into an arbitrary-file
 /// read/write primitive against `~/.ssh/id_rsa`, `authorized_keys` and the
 /// like. (Felipe Boralli disclosure, 2026-08-14.)
-const ALLOWED_TEXT_EXTENSIONS: &[&str] = &["md", "markdown", "mdown", "mkd", "mdx", "txt", "text"];
+const ALLOWED_TEXT_EXTENSIONS: &[&str] = &[
+    "md", "markdown", "mdown", "mkd", "mdx", "txt", "text",
+    "skill", "rst", "log", "json", "yaml", "yml", "toml", "csv",
+];
 
 fn has_allowed_extension(p: &Path) -> bool {
     p.extension()
@@ -566,6 +569,161 @@ pub fn show_ai_context_menu(
     window.popup_menu(&menu).map_err(|e| e.to_string())?;
 
     Ok(())
+}
+
+const ASSOC_EXTS: &[&str] = &[
+    "md", "markdown", "txt", "skill", "mdown", "mkd", "mdx",
+    "rst", "log", "json", "yaml", "yml", "toml", "csv",
+];
+
+#[tauri::command]
+pub fn get_file_associations() -> Vec<String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let mut active = Vec::new();
+        for ext in ASSOC_EXTS {
+            let key = format!(r"HKCU\Software\Classes\.{ext}");
+            if let Ok(out) = std::process::Command::new("reg")
+                .args(["query", &key, "/ve"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+            {
+                let text = String::from_utf8_lossy(&out.stdout);
+                if text.contains("SmarthMDPro.doc") {
+                    active.push((*ext).to_string());
+                }
+            }
+        }
+        active
+    }
+    #[cfg(not(windows))]
+    {
+        Vec::new()
+    }
+}
+
+#[tauri::command]
+pub fn save_drafts_json(json: String) -> Result<(), String> {
+    let path = std::env::temp_dir().join("smarth-md-pro-drafts.json");
+    fs::write(&path, json).map_err(|e| format!("Failed to save drafts: {e}"))
+}
+
+#[tauri::command]
+pub fn load_drafts_json() -> Result<String, String> {
+    let path = std::env::temp_dir().join("smarth-md-pro-drafts.json");
+    if !path.exists() {
+        return Ok("[]".to_string());
+    }
+    fs::read_to_string(&path).map_err(|e| format!("Failed to load drafts: {e}"))
+}
+
+#[tauri::command]
+pub fn allow_picked_media(app: AppHandle, path: String) -> Result<(), String> {
+    let canonical = fs::canonicalize(&path).map_err(|e| format!("Invalid media path: {e}"))?;
+    app.asset_protocol_scope()
+        .allow_file(&canonical)
+        .map_err(|e| format!("Failed to allow media: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn list_system_fonts() -> Vec<String> {
+    #[cfg(windows)]
+    {
+        use std::collections::BTreeSet;
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let mut fonts = BTreeSet::new();
+        for key in [
+            r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts",
+            r"HKCU\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts",
+        ] {
+            if let Ok(out) = std::process::Command::new("reg")
+                .args(["query", key])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+            {
+                let text = String::from_utf8_lossy(&out.stdout);
+                for line in text.lines() {
+                    let trimmed = line.trim();
+                    if let Some((name_part, _)) = trimmed.split_once("    REG_SZ") {
+                        let clean = name_part
+                            .trim()
+                            .replace(" (TrueType)", "")
+                            .replace(" (OpenType)", "")
+                            .replace(" (All res)", "");
+                        let base = clean
+                            .split(" & ")
+                            .next()
+                            .unwrap_or(&clean)
+                            .trim()
+                            .to_string();
+                        if !base.is_empty() && !base.starts_with('@') {
+                            fonts.insert(base);
+                        }
+                    }
+                }
+            }
+        }
+        fonts.into_iter().collect()
+    }
+    #[cfg(not(windows))]
+    {
+        Vec::new()
+    }
+}
+
+#[tauri::command]
+pub fn set_file_associations(extensions: Vec<String>) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let exe_str = strip_verbatim_prefix(exe.to_string_lossy().into_owned());
+        let cmd_val = format!("\"{exe_str}\" \"%1\"");
+
+        let run_reg = |args: &[&str]| -> Result<(), String> {
+            let status = std::process::Command::new("reg")
+                .args(args)
+                .creation_flags(CREATE_NO_WINDOW)
+                .status()
+                .map_err(|e| e.to_string())?;
+            if !status.success() {
+                return Err(format!("reg {:?} failed", args));
+            }
+            Ok(())
+        };
+
+        run_reg(&["add", r"HKCU\Software\Classes\SmarthMDPro.doc", "/ve", "/d", "Smarth MD Pro Document", "/f"])?;
+        run_reg(&["add", r"HKCU\Software\Classes\SmarthMDPro.doc\DefaultIcon", "/ve", "/d", &format!("{exe_str},0"), "/f"])?;
+        run_reg(&["add", r"HKCU\Software\Classes\SmarthMDPro.doc\shell\open\command", "/ve", "/d", &cmd_val, "/f"])?;
+
+        for ext in ASSOC_EXTS {
+            let ext_key = format!(r"HKCU\Software\Classes\.{ext}");
+            if extensions.iter().any(|e| e.eq_ignore_ascii_case(ext)) {
+                run_reg(&["add", &ext_key, "/ve", "/d", "SmarthMDPro.doc", "/f"])?;
+                let ow_key = format!(r"{ext_key}\OpenWithProgids");
+                let _ = run_reg(&["add", &ow_key, "/v", "SmarthMDPro.doc", "/t", "REG_NONE", "/f"]);
+            } else if let Ok(out) = std::process::Command::new("reg")
+                .args(["query", &ext_key, "/ve"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+            {
+                if String::from_utf8_lossy(&out.stdout).contains("SmarthMDPro.doc") {
+                    let _ = run_reg(&["delete", &ext_key, "/ve", "/f"]);
+                }
+            }
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = extensions;
+        Ok(())
+    }
 }
 
 #[cfg(test)]

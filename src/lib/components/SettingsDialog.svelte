@@ -12,14 +12,41 @@
   // window before its webview exists, so Rust owns this one (#71).
   const showWindowMode = !isMac();
   let openInExistingWindow = $state(false);
+  const ALL_ASSOC_EXTS = [
+    "md", "markdown", "txt", "skill", "mdown", "mkd", "mdx",
+    "rst", "log", "json", "yaml", "yml", "toml", "csv",
+  ];
+  let assocExts = $state<string[]>(["md", "markdown"]);
+  let assocSaved = $state(false);
 
   $effect(() => {
     if (visible && showWindowMode) {
       invoke<boolean>("get_open_in_existing_window")
         .then((enabled) => (openInExistingWindow = enabled))
         .catch(() => {});
+      invoke<string[]>("get_file_associations")
+        .then((list) => {
+          if (Array.isArray(list)) assocExts = list;
+        })
+        .catch(() => {});
     }
   });
+
+  function toggleAssocExt(ext: string) {
+    assocSaved = false;
+    assocExts = assocExts.includes(ext)
+      ? assocExts.filter((e) => e !== ext)
+      : [...assocExts, ext];
+  }
+
+  function applyAssociations() {
+    invoke("set_file_associations", { extensions: assocExts })
+      .then(() => {
+        assocSaved = true;
+        setTimeout(() => (assocSaved = false), 2000);
+      })
+      .catch(() => {});
+  }
 
   function setOpenInExistingWindow(enabled: boolean) {
     openInExistingWindow = enabled;
@@ -187,6 +214,28 @@
           <p class="section-hint">{$t('settings.aiLookupHint')}</p>
           <AILookupSettings />
         </section>
+
+        {#if showWindowMode}
+          <section class="settings-section">
+            <h3 class="section-title">File Associations</h3>
+            <p class="section-hint">Choose which file types open with Smarth MD Pro by default.</p>
+            <div class="assoc-grid">
+              {#each ALL_ASSOC_EXTS as ext}
+                <label class="assoc-chip">
+                  <input
+                    type="checkbox"
+                    checked={assocExts.includes(ext)}
+                    onchange={() => toggleAssocExt(ext)}
+                  />
+                  <span>.{ext}</span>
+                </label>
+              {/each}
+            </div>
+            <button class="assoc-apply" onclick={applyAssociations}>
+              {assocSaved ? "Saved!" : "Apply File Associations"}
+            </button>
+          </section>
+        {/if}
       </div>
     </div>
   </div>
@@ -405,5 +454,44 @@
 
   .setting-switch:checked::before {
     transform: translateX(16px);
+  }
+
+  .assoc-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 8px 0 10px;
+  }
+
+  .assoc-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border: 1px solid #d4d4d8;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  :global(html.dark) .assoc-chip {
+    border-color: #3f3f46;
+    color: #e4e4e7;
+  }
+
+  .assoc-apply {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 6px;
+    background: #4F46E5;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .assoc-apply:hover {
+    background: #4338CA;
   }
 </style>

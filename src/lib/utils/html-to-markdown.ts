@@ -10,6 +10,15 @@ export function extractFrontmatterPrefix(originalMarkdown?: string): string {
   return m ? m[1] : "";
 }
 
+function cssColorToHex(raw: string): string {
+  const s = raw.trim();
+  if (/^#[0-9a-fA-F]{3,8}$/.test(s)) return s.toLowerCase();
+  const rgb = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (!rgb) return "";
+  const hex = (n: string) => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, "0");
+  return `#${hex(rgb[1])}${hex(rgb[2])}${hex(rgb[3])}`;
+}
+
 function escapeInlineCode(text: string): string {
   const matches = text.match(/`+/g);
   const maxRun = matches ? Math.max(...matches.map((m) => m.length)) : 0;
@@ -56,6 +65,35 @@ function serializeInline(node: Node): string {
   if (tag === "del" || tag === "s" || tag === "strike") {
     const inner = childrenInline(el);
     return inner ? `~~${inner}~~` : "";
+  }
+  if (tag === "u") {
+    const inner = childrenInline(el);
+    return inner ? `++${inner}++` : "";
+  }
+  if (tag === "mark") {
+    const inner = childrenInline(el);
+    if (!inner) return "";
+    const bg = cssColorToHex(el.style.backgroundColor || "");
+    return bg ? `==${bg}|${inner}==` : `==${inner}==`;
+  }
+  if (tag === "font") {
+    const inner = childrenInline(el);
+    if (!inner) return "";
+    const col = cssColorToHex(el.getAttribute("color") || el.style.color || "");
+    return col ? `^^${col}|${inner}^^` : inner;
+  }
+  if (tag === "span") {
+    const inner = childrenInline(el);
+    if (!inner) return "";
+    const bg = cssColorToHex(el.style.backgroundColor || "");
+    if (bg) return `==${bg}|${inner}==`;
+    const col = cssColorToHex(el.style.color || "");
+    if (col) return `^^${col}|${inner}^^`;
+    return inner;
+  }
+  if (tag === "video") {
+    const src = el.getAttribute("data-raw-src") || el.getAttribute("src") || "";
+    return src ? `![video](${src})` : "";
   }
   if (tag === "a") {
     const href = el.getAttribute("href") ?? "";

@@ -1,36 +1,37 @@
 import { get } from "svelte/store";
 import { tabStore } from "../stores/tabs";
 import { openFile, pathExists } from "./files";
+import { basename } from "../utils/path";
 
 /**
- * Reopen the previous run's tabs (#72): same files, same order, same active
- * tab. Files that no longer exist are skipped silently, and a file that fails
- * to open does not stop the rest. Returns how many tabs came back.
- *
- * Runs before any "Open With" / CLI file so that one lands on top, active, the
- * way a browser handles a link clicked while it restores a session.
+ * Restore the previous run's tabs as lightweight sleeping tabs (#72) so
+ * startup stays instant and newly opened files load first. Only the active
+ * tab is loaded from disk immediately (unless another file was just opened);
+ * sleeping tabs load on demand when clicked.
  */
-export async function restoreSession(): Promise<number> {
+export async function restoreSession(
+  opts: { skipAutoActivate?: boolean } = {}
+): Promise<number> {
   const saved = tabStore.getSavedSession();
   if (!saved || saved.paths.length === 0) return 0;
 
-  let restored = 0;
+  let added = 0;
   for (const path of saved.paths) {
-    try {
-      if (!(await pathExists(path))) continue;
-      await openFile(path);
-      restored++;
-    } catch {}
+    tabStore.addSleepingTab(path, basename(path));
+    added++;
   }
-  if (restored === 0) return 0;
+  if (added === 0) return 0;
 
-  const tabs = get(tabStore.tabs);
-  const active = saved.activePath ? tabs.find((t) => t.filePath === saved.activePath) : undefined;
-  if (active) {
-    tabStore.switchTab(active.id);
-  } else if (saved.activePath === null) {
-    tabStore.goHome();
+  if (!opts.skipAutoActivate) {
+    if (saved.activePath) {
+      try {
+        if (await pathExists(saved.activePath)) {
+          await openFile(saved.activePath);
+        }
+      } catch {}
+    } else if (saved.activePath === null) {
+      tabStore.goHome();
+    }
   }
-  // Else: the active file is gone; stay on the last one that came back.
-  return restored;
+  return added;
 }

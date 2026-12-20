@@ -47,12 +47,21 @@
           <p class="app-description">{$t('about.description')}</p>
           <a
             class="app-link"
-            href="https://github.com/vaibhav-kakde-in/mdhero"
+            href="https://github.com/harshvardhanart/mdhero"
             target="_blank"
             rel="noopener noreferrer"
           >
-            github.com/vaibhav-kakde-in/mdhero
+            github.com/harshvardhanart/mdhero
           </a>
+          <div class="about-donate">
+            <a
+              class="donate-pill paypal"
+              href="https://www.paypal.com/paypalme/my/profile"
+              target="_blank"
+              rel="noopener noreferrer"
+            >PayPal Donate</a>
+            <span class="donate-pill upi">UPI: predit@ikwik</span>
+          </div>
         </div>
       </div>
     </div>
@@ -194,5 +203,37 @@
 
   .app-link:hover {
     opacity: 0.75;
+  }
+
+  .about-donate {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+
+  .donate-pill {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    text-decoration: none;
+  }
+
+  .donate-pill.paypal {
+    background: #0070ba;
+    color: #ffffff;
+  }
+
+  .donate-pill.upi {
+    background: rgba(79, 70, 229, 0.12);
+    color: #4F46E5;
+  }
+
+  :global(html.dark) .donate-pill.upi {
+    background: rgba(129, 140, 248, 0.18);
+    color: #818CF8;
   }
 </style>

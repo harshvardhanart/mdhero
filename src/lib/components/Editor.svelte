@@ -5,10 +5,13 @@
   import { gutterHtml as buildGutterHtml, gutterWidth as buildGutterWidth, lineCount as countLines } from "$lib/utils/line-gutter";
   import { highlightMarkdownLines } from "$lib/utils/markdown-highlight";
   import { patchLines } from "$lib/utils/line-patch";
+  import FormattingBar, { type FormatAction } from "./FormattingBar.svelte";
 
   let {
     value,
     onChange,
+    onRequestDraw,
+    onRequestMedia,
     fontSize = 14,
     lineHeight = 1.6,
     maxWidth = "720px",
@@ -18,6 +21,8 @@
   }: {
     value: string;
     onChange: (newValue: string) => void;
+    onRequestDraw?: () => void;
+    onRequestMedia?: (kind: "image" | "video") => void;
     fontSize?: number;
     lineHeight?: number;
     maxWidth?: string;
@@ -168,7 +173,142 @@
     syncBackdropScroll();
   }
 
+  function applyMarkdownFormat(action: FormatAction) {
+    if (!textareaEl) return;
+    const t = textareaEl;
+    const start = t.selectionStart;
+    const end = t.selectionEnd;
+    const val = t.value;
+    const selected = val.slice(start, end);
+
+    const wrap = (before: string, after: string, placeholder: string) => {
+      const inner = selected || placeholder;
+      const next = val.slice(0, start) + before + inner + after + val.slice(end);
+      localValue = next;
+      onChange(next);
+      tick().then(() => {
+        t.focus({ preventScroll: true });
+        if (selected) {
+          t.selectionStart = start + before.length;
+          t.selectionEnd = start + before.length + inner.length;
+        } else {
+          t.selectionStart = start + before.length;
+          t.selectionEnd = start + before.length + placeholder.length;
+        }
+        updateActiveLine();
+      });
+    };
+
+    const prefixLines = (prefix: string, stripHeading = false) => {
+      const lineStart = val.lastIndexOf("\n", start - 1) + 1;
+      const lineEndIdx = val.indexOf("\n", end);
+      const lineEnd = lineEndIdx === -1 ? val.length : lineEndIdx;
+      const block = val.slice(lineStart, lineEnd);
+      const updated = block
+        .split("\n")
+        .map((line, idx) => {
+          const clean = stripHeading ? line.replace(/^#{1,6}\s+/, "") : line;
+          if (action === "ol") return `${idx + 1}. ${clean}`;
+          return prefix ? `${prefix}${clean}` : clean;
+        })
+        .join("\n");
+      const next = val.slice(0, lineStart) + updated + val.slice(lineEnd);
+      localValue = next;
+      onChange(next);
+      tick().then(() => {
+        t.focus({ preventScroll: true });
+        t.selectionStart = lineStart;
+        t.selectionEnd = lineStart + updated.length;
+        updateActiveLine();
+      });
+    };
+
+    switch (action) {
+      case "undo":
+        textareaEl.focus({ preventScroll: true });
+        document.execCommand("undo");
+        break;
+      case "redo":
+        textareaEl.focus({ preventScroll: true });
+        document.execCommand("redo");
+        break;
+      case "p": prefixLines("", true); break;
+      case "h1": prefixLines("# ", true); break;
+      case "h2": prefixLines("## ", true); break;
+      case "h3": prefixLines("### ", true); break;
+      case "bold": wrap("**", "**", "bold text"); break;
+      case "italic": wrap("*", "*", "italic text"); break;
+      case "underline": wrap("++", "++", "underlined text"); break;
+      case "strike": wrap("~~", "~~", "strikethrough"); break;
+      case "highlight": wrap("==", "==", "highlighted"); break;
+      case "code": wrap("`", "`", "code"); break;
+      case "ul": prefixLines("- "); break;
+      case "ol": prefixLines("1. "); break;
+      case "task": prefixLines("- [ ] "); break;
+      case "note": wrap("\n> **Note:** ", "\n", "Write your note here..."); break;
+      case "table": wrap("\n| Column 1 | Column 2 | Column 3 |\n| --- | --- | --- |\n| Cell 1 | Cell 2 | Cell 3 |\n", "", ""); break;
+      case "quote": prefixLines("> "); break;
+      case "hr": wrap("\n---\n", "", ""); break;
+      case "link": {
+        const url = window.prompt("Enter URL:", "https://");
+        if (url) wrap("[", `](${url})`, "link text");
+        break;
+      }
+      case "image":
+        onRequestMedia?.("image");
+        break;
+      case "video":
+        onRequestMedia?.("video");
+        break;
+      case "draw":
+        onRequestDraw?.();
+        break;
+      default:
+        if (action.startsWith("foreColor:")) {
+          const val = action.slice("foreColor:".length);
+          if (val !== "none") wrap(`^^${val}|`, "^^", "colored text");
+        } else if (action.startsWith("highlight:")) {
+          const val = action.slice("highlight:".length);
+          if (val !== "none") wrap(`==${val}|`, "==", "highlighted");
+        }
+        break;
+    }
+  }
+
+  export function insertMarkdownText(snippet: string) {
+    if (!textareaEl) return;
+    const t = textareaEl;
+    const start = t.selectionStart;
+    const end = t.selectionEnd;
+    const next = t.value.slice(0, start) + snippet + t.value.slice(end);
+    localValue = next;
+    onChange(next);
+    tick().then(() => {
+      t.focus({ preventScroll: true });
+      t.selectionStart = t.selectionEnd = start + snippet.length;
+      updateActiveLine();
+    });
+  }
+
   function handleKeydown(e: KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === "b") {
+        e.preventDefault();
+        applyMarkdownFormat("bold");
+        return;
+      }
+      if (k === "i") {
+        e.preventDefault();
+        applyMarkdownFormat("italic");
+        return;
+      }
+      if (k === "u") {
+        e.preventDefault();
+        applyMarkdownFormat("underline");
+        return;
+      }
+    }
     // Tab inserts 2 spaces instead of moving focus
     if (e.key === "Tab" && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
@@ -188,6 +328,7 @@
 </script>
 
 <div class="editor-wrap" class:split>
+  <FormattingBar sticky={false} onFormat={applyMarkdownFormat} />
   <div class="editor-stack" class:with-gutter={showLineNumbers} style="max-width: {maxWidth}; --gutter-w: {gutterWidth};">
     {#if showLineNumbers}
       <!-- Line-number gutter: a transparent mirror wrapping identically to the
@@ -251,7 +392,8 @@
     right: 0;
     bottom: 0;
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
     background: #fafafa;
     z-index: 1;
   }
@@ -274,8 +416,8 @@
   .editor-stack {
     position: relative;
     flex: 1;
+    min-height: 0;
     width: 100%;
-    height: 100%;
   }
 
   /* The textarea, the highlight backdrop, and the line-number gutter MUST share

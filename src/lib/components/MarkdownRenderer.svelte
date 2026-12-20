@@ -2,24 +2,29 @@
   import { onMount, tick } from "svelte";
   import { get } from "svelte/store";
   import { invoke } from "@tauri-apps/api/core";
-  import { settings, fontFamilyMap, getContentMaxWidth } from "$lib/stores/settings";
+  import { settings, getFontFamilyCss, getContentMaxWidth } from "$lib/stores/settings";
   import { tocEntries, activeHeadingId, extractToc, isObserverPaused } from "$lib/stores/toc";
   import { aiLookup, setPendingSelection } from "$lib/stores/aiLookup";
   import { t, translate } from "$lib/i18n";
   import mermaid from "mermaid";
   import DOMPurify from "dompurify";
   import { MERMAID_SANITIZE_CONFIG } from "$lib/renderer/mermaid-sanitize";
+  import type { FormatAction } from "./FormattingBar.svelte";
 
   let {
     html = "",
     editable = false,
     onDirectEdit,
+    onRequestDraw,
+    onRequestMedia,
     onImageClick = (_src: string, _all: string[], _idx: number) => {},
     onLocalLink,
   }: {
     html: string;
     editable?: boolean;
     onDirectEdit?: (articleEl: HTMLElement) => void;
+    onRequestDraw?: () => void;
+    onRequestMedia?: (kind: "image" | "video") => void;
     onImageClick?: (src: string, allImages: string[], index: number) => void;
     /**
      * Called when a link to a local file (relative or absolute path, no URL
@@ -41,6 +46,67 @@
   let observer: IntersectionObserver | undefined;
   let lastMermaidTheme = "";
   let tooltipEl: HTMLDivElement | undefined;
+
+  // Slash command menu state (rich-text View mode)
+  const SLASH_ITEMS: { label: string; action: FormatAction; hint: string }[] = [
+    { label: "Heading 1", action: "h1", hint: "# Big heading" },
+    { label: "Heading 2", action: "h2", hint: "## Section" },
+    { label: "Heading 3", action: "h3", hint: "### Subsection" },
+    { label: "Bullet List", action: "ul", hint: "• Dots" },
+    { label: "Numbered List", action: "ol", hint: "1. Numbers" },
+    { label: "Checklist", action: "task", hint: "☑ To-do" },
+    { label: "Note Callout", action: "note", hint: "> Note block" },
+    { label: "Table", action: "table", hint: "3×3 table" },
+    { label: "Divider", action: "hr", hint: "---" },
+    { label: "Image", action: "image", hint: "Insert image" },
+    { label: "Video", action: "video", hint: "Insert video" },
+    { label: "Draw / Sketch", action: "draw", hint: "Canvas pad" },
+  ];
+  let slashVisible = $state(false);
+  let slashPos = $state({ x: 0, y: 0 });
+  let slashQuery = $state("");
+  let slashIdx = $state(0);
+  let filteredSlash = $derived(
+    SLASH_ITEMS.filter((it) => it.label.toLowerCase().includes(slashQuery.toLowerCase()))
+  );
+
+  function updateSlashMenu() {
+    if (!editable || !articleEl) { slashVisible = false; return; }
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !sel.isCollapsed) { slashVisible = false; return; }
+    const node = sel.anchorNode;
+    if (!node || node.nodeType !== 3) { slashVisible = false; return; }
+    const textBefore = (node.textContent ?? "").slice(0, sel.anchorOffset);
+    const m = textBefore.match(/(?:^|\s)\/([a-z0-9]*)$/i);
+    if (!m) { slashVisible = false; return; }
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    slashQuery = m[1];
+    slashIdx = 0;
+    slashPos = { x: Math.min(rect.left, window.innerWidth - 230), y: Math.min(rect.bottom + 6, window.innerHeight - 260) };
+    slashVisible = true;
+  }
+
+  function runSlashItem(action: FormatAction) {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && sel.anchorNode?.nodeType === 3) {
+      const node = sel.anchorNode;
+      const off = sel.anchorOffset;
+      const text = node.textContent ?? "";
+      const before = text.slice(0, off);
+      const m = before.match(/(\/[a-z0-9]*)$/i);
+      if (m) {
+        const start = off - m[1].length;
+        node.textContent = text.slice(0, start) + text.slice(off);
+        const r = document.createRange();
+        r.setStart(node, start);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
+    }
+    slashVisible = false;
+    applyFormat(action);
+  }
 
   function hideTooltip() {
     if (tooltipEl) tooltipEl.style.display = "none";
@@ -190,15 +256,294 @@
 
   let lastAppliedHtml = "";
 
+  export function applyFormat(action: FormatAction) {
+    if (!editable || !articleEl) return;
+    if (document.activeElement !== articleEl && !articleEl.contains(document.activeElement)) {
+      articleEl.focus();
+    }
+
+    switch (action) {
+      case "undo":
+        document.execCommand("undo");
+        break;
+      case "redo":
+        document.execCommand("redo");
+        break;
+      case "p":
+        document.execCommand("formatBlock", false, "p");
+        break;
+      case "h1":
+        document.execCommand("formatBlock", false, "h1");
+        break;
+      case "h2":
+        document.execCommand("formatBlock", false, "h2");
+        break;
+      case "h3":
+        document.execCommand("formatBlock", false, "h3");
+        break;
+      case "bold":
+        document.execCommand("bold");
+        break;
+      case "italic":
+        document.execCommand("italic");
+        break;
+      case "underline":
+        document.execCommand("underline");
+        break;
+      case "strike":
+        document.execCommand("strikeThrough");
+        break;
+      default: {
+        if (action.startsWith("foreColor:")) {
+          const val = action.slice("foreColor:".length);
+          if (val === "none") {
+            document.execCommand("removeFormat");
+          } else {
+            document.execCommand("styleWithCSS", false, "true");
+            document.execCommand("foreColor", false, val);
+          }
+          break;
+        }
+        if (action === "highlight" || action.startsWith("highlight:")) {
+          const val = action === "highlight" ? "#fef08a" : action.slice("highlight:".length);
+          const sel = window.getSelection();
+          if (sel && sel.rangeCount > 0) {
+            const range = sel.getRangeAt(0);
+            const parentMark = (range.commonAncestorContainer.nodeType === 1
+              ? (range.commonAncestorContainer as HTMLElement)
+              : range.commonAncestorContainer.parentElement)?.closest("mark");
+            if (val === "none") {
+              if (parentMark && articleEl.contains(parentMark)) {
+                parentMark.replaceWith(document.createTextNode(parentMark.textContent ?? ""));
+              }
+            } else if (parentMark && articleEl.contains(parentMark)) {
+              parentMark.style.backgroundColor = val;
+            } else {
+              const mark = document.createElement("mark");
+              mark.style.backgroundColor = val;
+              mark.style.color = "#18181b";
+              if (range.collapsed) {
+                mark.textContent = "highlighted";
+                range.insertNode(mark);
+                range.selectNodeContents(mark);
+                sel.removeAllRanges();
+                sel.addRange(range);
+              } else {
+                mark.appendChild(range.extractContents());
+                range.insertNode(mark);
+              }
+            }
+          }
+          break;
+        }
+        break;
+      }
+      case "code": {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          const parentCode = (range.commonAncestorContainer.nodeType === 1
+            ? (range.commonAncestorContainer as HTMLElement)
+            : range.commonAncestorContainer.parentElement)?.closest("code");
+          if (parentCode && articleEl.contains(parentCode)) {
+            const text = document.createTextNode(parentCode.textContent ?? "");
+            parentCode.replaceWith(text);
+          } else {
+            const code = document.createElement("code");
+            if (range.collapsed) {
+              code.textContent = "code";
+              range.insertNode(code);
+              range.selectNodeContents(code);
+              sel.removeAllRanges();
+              sel.addRange(range);
+            } else {
+              code.appendChild(range.extractContents());
+              range.insertNode(code);
+            }
+          }
+        }
+        break;
+      }
+      case "ul":
+        document.execCommand("insertUnorderedList");
+        break;
+      case "ol":
+        document.execCommand("insertOrderedList");
+        break;
+      case "task": {
+        const sel = window.getSelection();
+        const li = document.createElement("li");
+        li.className = "task-list-item";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.className = "task-list-item-checkbox";
+        li.appendChild(cb);
+        li.appendChild(document.createTextNode(" "));
+        const ul = document.createElement("ul");
+        ul.className = "contains-task-list";
+        ul.appendChild(li);
+        if (sel && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          range.deleteContents();
+          range.insertNode(ul);
+          range.setStart(li.lastChild!, 1);
+          range.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        } else {
+          articleEl.appendChild(ul);
+        }
+        break;
+      }
+      case "note": {
+        const bq = document.createElement("blockquote");
+        bq.innerHTML = "<p><strong>Note:</strong> Write your note here...</p>";
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          range.deleteContents();
+          range.insertNode(bq);
+        } else {
+          articleEl.appendChild(bq);
+        }
+        break;
+      }
+      case "table": {
+        const tbl = document.createElement("table");
+        tbl.innerHTML = "<thead><tr><th>Column 1</th><th>Column 2</th><th>Column 3</th></tr></thead><tbody><tr><td>Cell 1</td><td>Cell 2</td><td>Cell 3</td></tr></tbody>";
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          range.deleteContents();
+          range.insertNode(tbl);
+        } else {
+          articleEl.appendChild(tbl);
+        }
+        break;
+      }
+      case "quote":
+        document.execCommand("formatBlock", false, "blockquote");
+        break;
+      case "hr":
+        document.execCommand("insertHorizontalRule");
+        break;
+      case "link": {
+        const url = window.prompt("Enter URL:", "https://");
+        if (url) {
+          document.execCommand("createLink", false, url);
+        }
+        break;
+      }
+      case "image":
+        onRequestMedia?.("image");
+        return;
+      case "video":
+        onRequestMedia?.("video");
+        return;
+      case "draw":
+        onRequestDraw?.();
+        return;
+    }
+
+    onDirectEdit?.(articleEl);
+  }
+
+  export function insertMediaElement(kind: "image" | "video", resolvedSrc: string, rawSrc: string) {
+    if (!editable || !articleEl) return;
+    articleEl.focus();
+    const p = document.createElement("p");
+    if (kind === "image") {
+      const img = document.createElement("img");
+      img.src = resolvedSrc;
+      img.setAttribute("data-raw-src", rawSrc);
+      img.alt = "image";
+      p.appendChild(img);
+    } else {
+      const vid = document.createElement("video");
+      vid.controls = true;
+      vid.preload = "metadata";
+      vid.contentEditable = "false";
+      vid.src = resolvedSrc;
+      vid.setAttribute("data-raw-src", rawSrc);
+      vid.style.maxWidth = "100%";
+      vid.style.borderRadius = "8px";
+      p.appendChild(vid);
+    }
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && articleEl.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(p);
+    } else {
+      articleEl.appendChild(p);
+    }
+    onDirectEdit?.(articleEl);
+  }
+
+  function handleArticleKeydown(e: KeyboardEvent) {
+    if (!editable) return;
+    if (slashVisible && filteredSlash.length > 0) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        slashIdx = (slashIdx + 1) % filteredSlash.length;
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        slashIdx = (slashIdx - 1 + filteredSlash.length) % filteredSlash.length;
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runSlashItem(filteredSlash[slashIdx].action);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        slashVisible = false;
+        return;
+      }
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === "b") {
+        e.preventDefault();
+        applyFormat("bold");
+      } else if (k === "i") {
+        e.preventDefault();
+        applyFormat("italic");
+      } else if (k === "u") {
+        e.preventDefault();
+        applyFormat("underline");
+      }
+    }
+  }
+
   $effect(() => {
     // Re-run when html changes, without clobbering the DOM while the user is typing directly.
     const nextHtml = html;
     if (!articleEl) return;
-    if (nextHtml === lastAppliedHtml) return;
+    if (nextHtml === lastAppliedHtml && !(editable && articleEl.innerHTML === "")) return;
     if (editable && document.activeElement === articleEl) return;
 
     lastAppliedHtml = nextHtml;
-    articleEl.innerHTML = nextHtml;
+    articleEl.innerHTML = nextHtml || (editable ? "<p><br></p>" : "");
+
+    if (editable && nextHtml === "") {
+      tick().then(() => {
+        if (!articleEl) return;
+        articleEl.focus();
+        const p = articleEl.querySelector("p");
+        const sel = window.getSelection();
+        if (p && sel) {
+          const r = document.createRange();
+          r.setStart(p, 0);
+          r.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(r);
+        }
+      });
+    }
 
     // A re-render (e.g. opening a linked file in a new tab) replaces the
     // article, so a hover's mouseleave may never fire — clear any stuck tooltip.
@@ -207,8 +552,8 @@
     tick().then(() => {
       if (!articleEl) return;
 
-      // Protect KaTeX blocks from accidental inline DOM corruption while editing.
-      articleEl.querySelectorAll<HTMLElement>(".katex, .katex-display").forEach((el) => {
+      // Protect KaTeX blocks and videos from accidental inline DOM corruption while editing.
+      articleEl.querySelectorAll<HTMLElement>(".katex, .katex-display, video").forEach((el) => {
         el.contentEditable = "false";
       });
 
@@ -356,16 +701,34 @@
   bind:this={articleEl}
   contenteditable={editable ? "true" : undefined}
   spellcheck={editable ? false : undefined}
-  oninput={() => { if (editable && articleEl) onDirectEdit?.(articleEl); }}
+  oninput={() => { if (editable && articleEl) { onDirectEdit?.(articleEl); updateSlashMenu(); } }}
+  onpaste={() => { if (editable && articleEl) { setTimeout(() => { if (articleEl) onDirectEdit?.(articleEl); }, 0); } }}
+  onkeydown={handleArticleKeydown}
+  onblur={() => { setTimeout(() => (slashVisible = false), 150); }}
   class="md-content prose prose-slate dark:prose-invert max-w-none mx-auto px-8 py-8 transition-all"
   class:wrap-code={$settings.wrapCodeBlocks}
   style="
     max-width: {getContentMaxWidth($settings)};
     font-size: {$settings.fontSize}px;
     line-height: {$settings.lineHeight};
-    font-family: {fontFamilyMap[$settings.fontFamily]};
+    font-family: {getFontFamilyCss($settings.fontFamily)};
   "
 ></article>
+
+{#if slashVisible && filteredSlash.length > 0}
+  <div class="slash-menu" style="left: {slashPos.x}px; top: {slashPos.y}px;">
+    {#each filteredSlash as item, i}
+      <button
+        class="slash-item"
+        class:active={i === slashIdx}
+        onmousedown={(e) => { e.preventDefault(); runSlashItem(item.action); }}
+      >
+        <span class="slash-label">{item.label}</span>
+        <span class="slash-hint">{item.hint}</span>
+      </button>
+    {/each}
+  </div>
+{/if}
 
 <style>
   .md-content {
@@ -375,6 +738,63 @@
   .md-content[contenteditable="true"] {
     outline: none;
     cursor: text;
+    min-height: calc(100vh - 160px);
+  }
+
+  .slash-menu {
+    position: fixed;
+    z-index: 45;
+    width: 220px;
+    max-height: 250px;
+    overflow-y: auto;
+    background: #ffffff;
+    border: 1px solid #e4e4e7;
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  :global(html.dark) .slash-menu {
+    background: #1c1c1e;
+    border-color: #2c2c2e;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+
+  .slash-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: #18181b;
+    font-size: 12px;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  :global(html.dark) .slash-item {
+    color: #e4e4e7;
+  }
+
+  .slash-item:hover,
+  .slash-item.active {
+    background: rgba(79, 70, 229, 0.12);
+    color: #4F46E5;
+  }
+
+  :global(html.dark) .slash-item:hover,
+  :global(html.dark) .slash-item.active {
+    background: rgba(129, 140, 248, 0.18);
+    color: #818CF8;
+  }
+
+  .slash-hint {
+    font-size: 10.5px;
+    color: #71717a;
   }
 
   :global(html.dark) .md-content {

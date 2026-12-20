@@ -8,6 +8,9 @@
   import { copyAsRichText, copyAsMarkdown } from "../utils/clipboard";
   import { t, translate } from "$lib/i18n";
   import ReaderControls from "./ReaderControls.svelte";
+  import ReadAloudBar from "./ReadAloudBar.svelte";
+  import DonateModal from "./DonateModal.svelte";
+  import { Volume2, Heart } from "@lucide/svelte";
   import brandLogo from "$lib/assets/mdhero-icon.png";
 
   let {
@@ -51,12 +54,21 @@
   );
 
   let showReaderControls = $state(false);
+  let showReadAloud = $state(false);
+  let showDonate = $state(false);
   let showCopyMenu = $state(false);
   let copyFeedback = $state("");
 
   function closeAll() {
     showReaderControls = false;
+    showReadAloud = false;
     showCopyMenu = false;
+  }
+
+  function toggleReadAloud() {
+    const next = !showReadAloud;
+    closeAll();
+    showReadAloud = next;
   }
 
   function toggleReaderControls() {
@@ -202,6 +214,17 @@
     </button>
 
     <button
+      onclick={toggleReadAloud}
+      class="btn btn-icon"
+      class:active={showReadAloud}
+      disabled={!$document.renderedHtml}
+      title="Read Aloud (TTS)"
+      aria-label="Read Aloud"
+    >
+      <Volume2 size={18} />
+    </button>
+
+    <button
       onclick={toggleWidthMode}
       class="btn btn-icon"
       class:active={$settings.widthMode === "wide"}
@@ -327,6 +350,16 @@
       </svg>
     </button>
 
+    <button
+      onclick={() => { closeAll(); showDonate = true; }}
+      class="btn donate-cta-btn"
+      title="Donate (PayPal / UPI)"
+      aria-label="Donate"
+    >
+      <Heart size={14} />
+      <span>Donate</span>
+    </button>
+
     <div class="separator"></div>
 
     <button
@@ -353,6 +386,8 @@
 {/if}
 
 <ReaderControls visible={showReaderControls} />
+<ReadAloudBar bind:visible={showReadAloud} />
+<DonateModal bind:visible={showDonate} />
 
 <style>
   .toolbar {
@@ -674,5 +709,50 @@
 
   @media print {
     .toolbar { display: none !important; }
+  }
+
+  .donate-cta-btn {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #4F46E5, #7C3AED);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(79, 70, 229, 0.35);
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+
+  .donate-cta-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.45);
+  }
+
+  .donate-cta-btn::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -120%;
+    width: 65%;
+    height: 100%;
+    background: linear-gradient(
+      110deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.38) 50%,
+      transparent 100%
+    );
+    animation: donate-sweep 3.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  @keyframes donate-sweep {
+    0% { left: -120%; }
+    35%, 100% { left: 160%; }
   }
 </style>

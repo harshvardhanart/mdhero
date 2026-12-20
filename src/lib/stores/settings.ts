@@ -3,7 +3,7 @@ import { writable } from "svelte/store";
 export interface ReaderSettings {
   fontSize: number;
   lineHeight: number;
-  fontFamily: "sans" | "serif" | "mono";
+  fontFamily: string;
   maxWidth: number;
   widthMode: "comfortable" | "wide";
   closeOnEscape: boolean;
@@ -219,3 +219,7 @@ export const fontFamilyMap: Record<string, string> = {
   serif: 'Georgia, "Times New Roman", serif',
   mono: '"JetBrains Mono", "Fira Code", "SF Mono", Menlo, monospace',
 };
+
+export function getFontFamilyCss(fontFamily: string): string {
+  return fontFamilyMap[fontFamily] ?? `"${fontFamily.replace(/"/g, "")}", sans-serif`;
+}

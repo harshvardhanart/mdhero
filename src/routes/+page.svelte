@@ -21,10 +21,12 @@
   import { settings, getContentMaxWidth, stepFontSize, DEFAULT_FONT_SIZE } from "$lib/stores/settings";
   import { initFileWatcher, stopFileWatcher } from "$lib/tauri/watcher";
   import { restoreSession } from "$lib/tauri/session";
+  import { scheduleDraftSave, flushDraftSave, restoreDrafts, consumePendingDraft } from "$lib/tauri/drafts";
   import { attachSplitSync, type SplitSync } from "$lib/utils/split-sync";
   import { themeMode, cycleTheme } from "$lib/stores/theme";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { invoke } from "@tauri-apps/api/core";
+  import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+  import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { tocVisible, tocEntries } from "$lib/stores/toc";
   import Toolbar from "$lib/components/Toolbar.svelte";
   import MarkdownRenderer from "$lib/components/MarkdownRenderer.svelte";
@@ -48,6 +50,9 @@
   import UpdateToast from "$lib/components/UpdateToast.svelte";
   import Toast from "$lib/components/Toast.svelte";
   import Editor from "$lib/components/Editor.svelte";
+  import FormattingBar from "$lib/components/FormattingBar.svelte";
+  import DrawingPadModal from "$lib/components/DrawingPadModal.svelte";
+  import FileAssocOnboardingModal from "$lib/components/FileAssocOnboardingModal.svelte";
   import PresentationView from "$lib/components/PresentationView.svelte";
   import { updateScrollPercent } from "$lib/stores/recents";
   import { checkForUpdates, updateAvailable, updateDismissed, checkInFlight } from "$lib/stores/updater";
@@ -61,7 +66,14 @@
   import { domToMarkdown } from "$lib/utils/html-to-markdown";
 
   let rendererReady = $state(false);
+  let markdownRendererRef: MarkdownRenderer | undefined = $state();
+  let editorRef: Editor | undefined = $state();
+  let drawingPadVisible = $state(false);
+  let onboardingVisible = $state(
+    typeof localStorage !== "undefined" && localStorage.getItem("smarth-md-pro-assoc-onboarded") !== "1"
+  );
   let searchVisible = $state(false);
+  let searchReplaceMode = $state(false);
   let pasteVisible = $state(false);
   let pasteDefaultMode = $state<"paste" | "url">("paste");
   let openVisible = $state(false);
@@ -98,7 +110,7 @@
   // ESC handler. Each modal's own ESC handler also calls stopPropagation(); the
   // two together cover both focus-inside and focus-outside-modal cases.
   let anyModalVisible = $derived(
-    searchVisible || pasteVisible || openVisible || settingsVisible || aboutVisible || customPromptVisible || lightboxVisible || languageVisible
+    searchVisible || pasteVisible || openVisible || settingsVisible || aboutVisible || customPromptVisible || lightboxVisible || languageVisible || drawingPadVisible
   );
 
   // Reading progress: debounced scroll save + restore guard
@@ -194,6 +206,46 @@
   let activeEditMode = $derived<"view" | "split" | "edit">(
     activeTab?.isEditing ? (splitMode ? "split" : "edit") : "view"
   );
+
+  let draftsReady = $state(false);
+  $effect(() => {
+    if (!draftsReady) return;
+    scheduleDraftSave($tabs, $activeTabId);
+  });
+
+  let wakingPath: string | null = null;
+  $effect(() => {
+    const tab = activeTab;
+    if (!tab || tab.loaded !== false || wakingPath === tab.filePath) return;
+    wakingPath = tab.filePath;
+    void (async () => {
+      try {
+        await openFile(tab.filePath);
+        const draft = consumePendingDraft(tab.filePath);
+        if (draft) {
+          const baseDir = getBaseDir(tab.filePath);
+          const result = renderFull(draft.editContent, baseDir);
+          await allowAssets(result.assetPaths, tab.filePath);
+          tabStore.updateEditContent(tab.id, draft.editContent);
+          if (draft.isEditing) tabStore.setEditing(tab.id, true);
+          docStore.set({
+            filePath: tab.filePath,
+            fileName: tab.fileName,
+            content: tab.content,
+            renderedHtml: result.html,
+            frontmatter: result.frontmatter,
+            wordCount: result.wordCount,
+            loading: false,
+            error: null,
+          });
+        }
+      } catch {
+        tabStore.closeTab(tab.id);
+      } finally {
+        wakingPath = null;
+      }
+    })();
+  });
 
   // Publish the ToC width (#108) as a CSS variable so the fixed sidebar and the
   // document's left padding always agree on one number. It lives here rather
@@ -502,6 +554,35 @@
     tabStore.updateEditContent(activeTab.id, markdown);
   }
 
+  async function handleInsertMedia(kind: "image" | "video") {
+    if (!activeTab) return;
+    const exts = kind === "image"
+      ? ["png", "jpg", "jpeg", "webp", "gif", "svg"]
+      : ["mp4", "webm", "mov", "mkv"];
+    const chosen = await openDialog({
+      multiple: false,
+      filters: [{ name: kind === "image" ? "Images" : "Videos", extensions: exts }],
+    });
+    if (!chosen || typeof chosen !== "string") return;
+
+    await invoke("allow_picked_media", { path: chosen }).catch(() => {});
+    const resolved = convertFileSrc(chosen);
+    if (activeTab.isEditing) {
+      editorRef?.insertMarkdownText(kind === "image" ? `\n![image](${chosen})\n` : `\n![video](${chosen})\n`);
+    } else {
+      markdownRendererRef?.insertMediaElement(kind, resolved, chosen);
+    }
+  }
+
+  function handleInsertDrawing(dataUrl: string) {
+    if (!activeTab) return;
+    if (activeTab.isEditing) {
+      editorRef?.insertMarkdownText(`\n![sketch](${dataUrl})\n`);
+    } else {
+      markdownRendererRef?.insertMediaElement("image", dataUrl, dataUrl);
+    }
+  }
+
   function handleRawToggle() {
     if (activeTab?.isEditing) return;
     switchMode(rawMode ? "viewer" : "raw");
@@ -647,32 +728,10 @@
     (window as any).__mdhero_about = () => {
       aboutVisible = true;
     };
-    // App-quit guard (#54): the red-button (CloseRequested) and Cmd+Q / menu
-    // Quit (custom "quit" menu item) both route here rather than terminating, so
-    // quitting with unsaved edits gets the same confirm dialog as tab close.
-    // One prompt covers all dirty tabs. On "Keep Editing" we stay; otherwise
-    // (Discard, no dirty tabs, or dialog failure) we quit via quit_app — a hard
-    // exit, so we never trap the user in an app that can't close.
+    // On app quit (window close / Cmd+Q), auto-save all unsaved drafts to the
+    // temp folder so they return on the next launch until their tab is closed.
     (window as any).__mdhero_quit = async () => {
-      const dirty = $tabs.filter((t) => t.dirty);
-      if (dirty.length > 0) {
-        const msg =
-          dirty.length === 1
-            ? translate("page.unsavedChangesOne", { name: dirty[0].fileName })
-            : translate("page.unsavedChangesMany", { count: dirty.length });
-        const choice = await promptUnsaved(msg, translate("page.unsavedChangesTitle"));
-        // Cancel, Escape, the close box and a dialog that fails all land here.
-        // The old code quit on a dialog failure, which is the same data loss by
-        // a different route (#160).
-        if (choice === "cancel") return;
-        if (choice === "save") {
-          for (const t of dirty) {
-            // An unsaved `new://` tab opens a Save-As dialog; cancelling that
-            // one aborts the quit rather than dropping the document.
-            if (!(await handleSave(t))) return;
-          }
-        }
-      }
+      await flushDraftSave($tabs, $activeTabId);
       saveProgressNow();
       invoke("quit_app").catch(() => {});
     };
@@ -738,36 +797,45 @@
     void initFileWatcher();
 
     void (async () => {
-      // Bring back last run's tabs first (#72), so a file opened via "Open
-      // With" or the CLI below lands on top of them as the active tab.
-      if ($settings.restoreTabsOnLaunch) {
-        try {
-          await restoreSession();
-        } catch {}
-      }
+      let hasOpenedFile = false;
 
-      // Check for files opened via "Open With" / double-click (buffered in Rust state)
+      // Open any newly launched file ("Open With" / double-click / CLI) FIRST
+      // so it appears immediately without waiting for old tabs.
       try {
         const { invoke } = await import("@tauri-apps/api/core");
         const openedFiles = await invoke<string[]>("get_opened_files");
         if (openedFiles.length > 0) {
           await openFile(openedFiles[0]);
+          hasOpenedFile = true;
         }
       } catch {}
 
-      // Check for updates (non-blocking, skips in dev)
-      checkForUpdates();
-
-      // Check for CLI file argument
       try {
         const { getMatches } = await import("@tauri-apps/plugin-cli");
         const matches = await getMatches();
         if (matches.args?.file?.value) {
           await openFile(matches.args.file.value as string);
+          hasOpenedFile = true;
         }
       } catch {
         // CLI plugin may not be available in dev
       }
+
+      // Restore previous tabs as sleeping tabs (only the active tab loads from
+      // disk if no new file was just opened; sleeping tabs wake on click).
+      if ($settings.restoreTabsOnLaunch) {
+        try {
+          await restoreSession({ skipAutoActivate: hasOpenedFile });
+        } catch {}
+      }
+
+      try {
+        await restoreDrafts({ skipAutoActivate: hasOpenedFile });
+      } catch {}
+      draftsReady = true;
+
+      // Check for updates (non-blocking, skips in dev)
+      checkForUpdates();
     })();
 
     return () => {
@@ -985,8 +1053,18 @@
       return;
     }
 
-    // Cmd+U raw toggle (disabled in edit mode)
-    if ((e.metaKey || e.ctrlKey) && e.key === "u") {
+    // Cmd+H Find & Replace
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "h") {
+      if (canEditActive) {
+        e.preventDefault();
+        searchReplaceMode = true;
+        searchVisible = true;
+      }
+      return;
+    }
+
+    // Cmd+Shift+U raw toggle (disabled in edit mode; Cmd+U is Underline)
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "u") {
       e.preventDefault();
       handleRawToggle();
       return;
@@ -1228,7 +1306,22 @@
   {#if !zenMode && !activeTab?.isEditing}
     <TableOfContents />
   {/if}
-  <SearchOverlay bind:visible={searchVisible} />
+  <SearchOverlay
+    bind:visible={searchVisible}
+    bind:replaceMode={searchReplaceMode}
+    onReplaceAll={(query, replacement) => {
+      if (!activeTab || !canEditActive || !query) return;
+      if (activeTab.isEditing) {
+        const next = activeTab.editContent.split(query).join(replacement);
+        tabStore.updateEditContent(activeTab.id, next);
+      } else {
+        const marks = document.querySelectorAll("article.prose mark.mdv-search-highlight");
+        marks.forEach((m) => m.replaceWith(document.createTextNode(replacement)));
+        const article = document.querySelector<HTMLElement>("article.prose");
+        if (article) handleDirectEdit(article);
+      }
+    }}
+  />
   <PasteModal bind:visible={pasteVisible} defaultMode={pasteDefaultMode} />
   <OpenDialog bind:visible={openVisible} />
   <SettingsDialog bind:visible={settingsVisible} />
@@ -1273,8 +1366,11 @@
            saving into the new tab) the previous tab's text. -->
       {#key activeTab.id}
         <Editor
+          bind:this={editorRef}
           value={activeTab.editContent}
           onChange={(v) => tabStore.updateEditContent(activeTab!.id, v)}
+          onRequestDraw={() => (drawingPadVisible = true)}
+          onRequestMedia={handleInsertMedia}
           fontSize={$settings.fontSize}
           lineHeight={$settings.lineHeight}
           maxWidth="100%"
@@ -1294,8 +1390,11 @@
       <!-- One Editor per tab, as in Split above (#129). -->
       {#key activeTab.id}
         <Editor
+          bind:this={editorRef}
           value={activeTab.editContent}
           onChange={(v) => tabStore.updateEditContent(activeTab!.id, v)}
+          onRequestDraw={() => (drawingPadVisible = true)}
+          onRequestMedia={handleInsertMedia}
           fontSize={$settings.fontSize}
           lineHeight={$settings.lineHeight}
           maxWidth={contentMaxWidth}
@@ -1330,12 +1429,18 @@
       </main>
     {:else}
       <main class="content-main" class:toc-spaced={$tocVisible && $tocEntries.length > 0}>
+        {#if canEditActive && !rawMode && !presenting}
+          <FormattingBar onFormat={(action) => markdownRendererRef?.applyFormat(action)} />
+        {/if}
         <FrontmatterBar />
         {#key activeTab?.id}
           <MarkdownRenderer
+            bind:this={markdownRendererRef}
             html={$docStore.renderedHtml}
             editable={canEditActive && !rawMode && !presenting}
             onDirectEdit={handleDirectEdit}
+            onRequestDraw={() => (drawingPadVisible = true)}
+            onRequestMedia={handleInsertMedia}
             onImageClick={(src, all, idx) => { lightboxImages = all; lightboxIndex = idx; lightboxVisible = true; }}
             onLocalLink={handleLocalLink}
           />
@@ -1347,6 +1452,8 @@
       <ScrollToTop />
     {/if}
     <ImageLightbox bind:visible={lightboxVisible} src="" images={lightboxImages} bind:index={lightboxIndex} />
+    <DrawingPadModal bind:visible={drawingPadVisible} onInsert={handleInsertDrawing} />
+    <FileAssocOnboardingModal bind:visible={onboardingVisible} />
   {:else}
     <EmptyState onOpenUrl={() => { pasteDefaultMode = "url"; pasteVisible = true; }} />
   {/if}

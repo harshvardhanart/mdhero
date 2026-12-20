@@ -306,6 +306,44 @@ export function renderFull(markdown: string, baseDir?: string): RenderResult {
       permalink: false,
       slugify: (s: string) => s.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/\s+/g, "-"),
     });
+    // Safe inline rules for ==highlight== (optional ==#hex|text==),
+    // ++underline++, and ^^#hex|text^^ (font color) while keeping html: false.
+    md.inline.ruler.before("emphasis", "smarth_mark_underline", (state, silent) => {
+      const pos = state.pos;
+      const src = state.src;
+      const ch = src.charCodeAt(pos);
+      if ((ch === 0x3d /* = */ || ch === 0x2b /* + */ || ch === 0x5e /* ^ */) && src.charCodeAt(pos + 1) === ch) {
+        const marker = ch === 0x3d ? "==" : ch === 0x2b ? "++" : "^^";
+        const end = src.indexOf(marker, pos + 2);
+        if (end > pos + 2) {
+          if (!silent) {
+            const rawInner = src.slice(pos + 2, end);
+            const tag = ch === 0x3d ? "mark" : ch === 0x2b ? "u" : "span";
+            let styleAttr = "";
+            let textContent = rawInner;
+            if (ch === 0x3d || ch === 0x5e) {
+              const colorMatch = rawInner.match(/^(#[0-9a-fA-F]{3,8})\|([\s\S]*)$/);
+              if (colorMatch) {
+                styleAttr = ch === 0x3d
+                  ? `background-color:${colorMatch[1]}`
+                  : `color:${colorMatch[1]}`;
+                textContent = colorMatch[2];
+              }
+            }
+            const open = state.push(`${tag}_open`, tag, 1);
+            open.markup = marker;
+            if (styleAttr) open.attrSet("style", styleAttr);
+            const text = state.push("text", "", 0);
+            text.content = textContent;
+            const close = state.push(`${tag}_close`, tag, -1);
+            close.markup = marker;
+          }
+          state.pos = end + 2;
+          return true;
+        }
+      }
+      return false;
+    });
     addSourceLinePlugin(md);
     addDirPlugin(md);
     initialized = true;
@@ -350,20 +388,36 @@ export function renderFull(markdown: string, baseDir?: string): RenderResult {
   const raw = md.render(content);
   let html = DOMPurify.sanitize(raw, {
     ADD_TAGS: [
-      "pre", "code", "math", "mrow", "mi", "mo", "mn", "msup", "msub",
+      "pre", "code", "mark", "u", "span", "video", "source", "math", "mrow", "mi", "mo", "mn", "msup", "msub",
       "mfrac", "mover", "munder", "msqrt", "mtable", "mtr", "mtd",
       "annotation", "semantics", "mspace", "mtext", "mpadded",
       "svg", "path", "line", "rect", "circle", "g", "text", "defs",
       "marker", "polygon", "polyline", "foreignObject",
     ],
     ADD_ATTR: [
-      "class", "style", "xmlns", "viewBox", "d", "fill", "stroke",
+      "class", "style", "controls", "data-raw-src", "xmlns", "viewBox", "d", "fill", "stroke",
       "stroke-width", "transform", "x", "y", "width", "height",
       "text-anchor", "dominant-baseline", "font-size", "font-family",
       "marker-end", "id", "aria-hidden", "focusable", "role",
       "mathvariant", "encoding",
     ],
   });
+
+  // Convert ![video](file.mp4|webm|mov|mkv) rendered as <img> into playable <video controls>.
+  html = html.replace(
+    /<img\s[^>]*?\bsrc="([^"]+\.(?:mp4|webm|mov|mkv)(?:\?[^"]*)?)"[^>]*>/gi,
+    (_m, src) => {
+      const isExt = isExternalSrc(src);
+      let resolved = src;
+      if (!isExt && baseDir) {
+        const videoPath = resolveLocalPath(src, baseDir);
+        try {
+          resolved = convertFileSrc(videoPath);
+        } catch {}
+      }
+      return `<video controls data-raw-src="${src}" src="${resolved}" style="max-width:100%;border-radius:8px;margin:0.75rem 0;"></video>`;
+    }
+  );
 
   const assetPaths: string[] = [];
   if (baseDir) {

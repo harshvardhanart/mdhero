@@ -19,6 +19,8 @@ export interface Tab {
    * Cleared by a save, or once the tab is no longer dirty.
    */
   diskChanged: boolean;
+  /** False for restored sleeping tabs until the user clicks to load them. */
+  loaded?: boolean;
 }
 
 export const HOME_TAB_ID = "__home__";
@@ -107,9 +109,9 @@ function createTabStore() {
           // Preserve edit state on re-add — only refresh content/render if not dirty
           if (t.isEditing) {
             const dirty = t.editContent !== content;
-            return { ...t, content, renderedHtml, frontmatter: frontmatter ?? null, wordCount: wordCount ?? 0, dirty };
+            return { ...t, content, renderedHtml, frontmatter: frontmatter ?? null, wordCount: wordCount ?? 0, dirty, loaded: true };
           }
-          return { ...t, content, renderedHtml, frontmatter: frontmatter ?? null, wordCount: wordCount ?? 0, editContent: content, dirty: false };
+          return { ...t, content, renderedHtml, frontmatter: frontmatter ?? null, wordCount: wordCount ?? 0, editContent: content, dirty: false, loaded: true };
         })
       );
       return existing.id;
@@ -130,10 +132,37 @@ function createTabStore() {
       dirty: false,
       lastSavedAt: 0,
       diskChanged: false,
+      loaded: true,
     };
 
     tabs.update((ts) => [...ts, newTab]);
     activeTabId.set(id);
+    return id;
+  }
+
+  function addSleepingTab(filePath: string, fileName: string): string {
+    const currentTabs = get(tabs);
+    const existing = currentTabs.find((t) => t.filePath === filePath);
+    if (existing) return existing.id;
+
+    const id = generateId();
+    const sleeping: Tab = {
+      id,
+      filePath,
+      fileName,
+      content: "",
+      renderedHtml: "",
+      frontmatter: null,
+      wordCount: 0,
+      scrollTop: 0,
+      isEditing: false,
+      editContent: "",
+      dirty: false,
+      lastSavedAt: 0,
+      diskChanged: false,
+      loaded: false,
+    };
+    tabs.update((ts) => [...ts, sleeping]);
     return id;
   }
 
@@ -270,6 +299,7 @@ function createTabStore() {
     tabs,
     activeTabId,
     addTab,
+    addSleepingTab,
     closeTab,
     switchTab,
     updateTabContent,

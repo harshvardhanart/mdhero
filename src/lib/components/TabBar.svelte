@@ -246,6 +246,16 @@
       {#if side}<span class="tab-label">{$t('tabbar.home')}</span>{/if}
     </div>
 
+    {#if side}
+      <button class="new-tab-btn side-top-new" onclick={handleNewTab} title={$t('tabbar.newTab')}>
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <line x1="6" y1="2" x2="6" y2="10"/>
+          <line x1="2" y1="6" x2="10" y2="6"/>
+        </svg>
+        <span>{$t('tabbar.newTab')}</span>
+      </button>
+    {/if}
+
     <!-- File tabs -->
     <div
       class="tabbar-files"
@@ -571,9 +581,10 @@
     left: 0;
     bottom: 0;
     width: var(--tabs-w, 220px);
-    padding: 4px 6px 12px;
-    overflow-x: hidden;
-    overflow-y: auto;
+    padding: 4px 6px 8px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     border-right: 1px solid #d2d5da;
   }
 
@@ -581,18 +592,53 @@
     border-right-color: #2c2c2e;
   }
 
-  .tabbar.side .tabbar-inner,
+  .tabbar.side .tabbar-inner {
+    flex-direction: column;
+    align-items: stretch;
+    flex: 1;
+    min-height: 0;
+  }
+
   .tabbar.side .tabbar-files {
     flex-direction: column;
     align-items: stretch;
-    overflow-x: visible;
-    flex: 0 0 auto;
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 2px 0;
   }
 
   .tabbar.side .layout-btn {
-    order: -1;
+    order: -2;
     align-self: flex-end;
     margin: 0 0 2px;
+  }
+
+  .tabbar.side .home-tab {
+    order: -1;
+    padding: 7px 10px;
+    margin-bottom: 2px;
+  }
+
+  .tabbar.side .side-top-new {
+    order: -1;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 6px 10px;
+    margin: 0 0 4px;
+    font-size: 12px;
+  }
+
+  .tabbar.side .new-tab-btn:not(.side-top-new) {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 6px 10px;
+    margin: 4px 0 0;
+    font-size: 12px;
+    flex-shrink: 0;
   }
 
   .tabbar.side .tab {

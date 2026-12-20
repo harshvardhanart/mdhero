@@ -9,9 +9,18 @@
   import { cycleIndex } from "$lib/utils/text-search";
   import { t } from "$lib/i18n";
 
-  let { visible = $bindable(false) }: { visible: boolean } = $props();
+  let {
+    visible = $bindable(false),
+    replaceMode = $bindable(false),
+    onReplaceAll,
+  }: {
+    visible: boolean;
+    replaceMode?: boolean;
+    onReplaceAll?: (query: string, replacement: string) => void;
+  } = $props();
 
   let inputEl: HTMLInputElement | undefined = $state();
+  let replaceText = $state("");
   let markInstance: Mark | null = null;
   let markTarget: HTMLElement | null = null;
 
@@ -168,6 +177,25 @@
     <button onclick={close} class="search-close" title={$t('search.closeTitle')}>
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2" y1="2" x2="10" y2="10"/><line x1="10" y1="2" x2="2" y2="10"/></svg>
     </button>
+
+    {#if replaceMode}
+      <div class="replace-row">
+        <input
+          bind:value={replaceText}
+          type="text"
+          placeholder="Replace with..."
+          class="search-input"
+        />
+        <button
+          class="replace-btn"
+          disabled={!$searchQuery.trim() || $searchTotal === 0}
+          onclick={() => {
+            onReplaceAll?.($searchQuery, replaceText);
+            setTimeout(() => doSearch(), 50);
+          }}
+        >Replace All</button>
+      </div>
+    {/if}
   </div>
 {/if}
 
@@ -178,6 +206,8 @@
     right: 12px;
     z-index: 40;
     display: flex;
+    flex-wrap: wrap;
+    max-width: 360px;
     align-items: center;
     gap: 6px;
     background: white;
@@ -307,5 +337,35 @@
 
   @media print {
     .search-bar { display: none !important; }
+  }
+
+  .replace-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-top: 4px;
+    border-top: 1px solid #f2f2f7;
+  }
+
+  :global(html.dark) .replace-row {
+    border-top-color: #3a3a3c;
+  }
+
+  .replace-btn {
+    padding: 3px 8px;
+    border: none;
+    border-radius: 5px;
+    background: #4F46E5;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .replace-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
   }
 </style>
